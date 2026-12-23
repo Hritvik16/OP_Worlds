@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Island generator</title>
+<meta name="description" content="Generate 3D islands in your browser from layered noise and shape masks.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1b1f);--ink:light-dark(#10262b,#e8f1f0);--soft:light-dark(#4c6166,#a3b8ba);--panel:light-dark(#eef5f3,#12292e);--line:light-dark(#cfdedb,#26434a);--sea:#0e5261;--hot:light-dark(#d9431f,#ff7d5c);--btn:light-dark(#0e5261,#e8f1f0);--btnink:light-dark(#fff,#0b1b1f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
+main{max-width:calc(1160px + 2*max(16px,3vw));margin:0 auto;padding:20px max(16px,3vw) 48px}
+header.top{background:var(--sea);color:#fff;padding:22px max(16px,3vw)}
+header.top>div{max-width:1160px;margin:0 auto;padding-inline:0}
+header.top a{color:#fff}
+.back{display:inline-block;font-size:14px;padding-block:6px}
+h1{margin:4px 0 6px;font-size:clamp(28px,4.4vw,42px);line-height:1.08;letter-spacing:-.02em;font-weight:700}
+header.top p{margin:0;max-width:68ch;color:#dcebea}
+h2{font-size:20px;line-height:1.25;margin:32px 0 8px}
+p{max-width:68ch}
+a{color:var(--hot);text-underline-offset:3px}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-block:16px}
+label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+label b{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:min(240px,70vw);height:32px;accent-color:var(--hot)}
+select,button,input[type=search]{font:inherit;min-height:44px;border-radius:6px;padding:8px 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{cursor:pointer;background:var(--btn);color:var(--btnink);border-color:transparent;font-weight:600}
+button.quiet{background:var(--panel);color:var(--ink);border-color:var(--line)}
+button[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+canvas{display:block;max-width:100%}
+.stats{display:flex;flex-wrap:wrap;gap:10px 28px;margin:10px 0 0;padding:0}
+.stats div{display:grid}.stats dt{font-size:14px;color:var(--soft)}.stats dd{margin:0;font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--soft)}
+#view{height:min(62vh,600px);min-height:340px;border-radius:6px;overflow:hidden}#view canvas{width:100%;height:100%;cursor:grab}
+</style>
+</head>
+<body>
+<header class="top"><div>
+<a class="back" href="https://hritvik16.github.io/">Portfolio</a> &nbsp; <a class="back" href="https://github.com/Hritvik16/OP_Worlds">Source on GitHub</a>
+<h1>Island generator</h1>
+<p>Shape an island out of noise. Pick an outline, move the sliders, and drag the island to look around. Inspired by the islands of One Piece.</p>
+</div></header>
+<main>
+<div id="view"><canvas id="c" role="img" aria-label="Generated 3D island"></canvas></div>
+<div class="bar"><button id="new">New island</button>
+<label for="shape">Outline<select id="shape"><option value="5">Irregular</option><option value="0">Circle</option><option value="1">Crescent</option><option value="2">Ring</option><option value="3">Archipelago</option><option value="4">Warped</option></select></label></div>
+<div class="bar" id="sl"></div>
+<h2>How it works</h2>
+<p>Four layers of Perlin noise make the terrain. An outline mask then pulls the edges below sea level, and a sharpness curve pushes peaks up while keeping lowlands flat.</p>
+<p class="note">This is a JavaScript port of the C# generator in the Unity project. The noise is a close match, not identical, so the same settings give a similar island. The colours here come from height and slope.</p>
+</main>
+<script type="module">
+import * as THREE from './three.bundle.js';
+const {OrbitControls}=THREE;
+const $=i=>document.getElementById(i);
+const P=[151,160,137,91,90,15,131,13,201,95,96,53,194,233,7,225,140,36,103,30,69,142,8,99,37,240,21,10,23,190,6,148,247,120,234,75,0,26,197,62,94,252,219,203,117,35,11,32,57,177,33,88,237,149,56,87,174,20,125,136,171,168,68,175,74,165,71,134,139,48,27,166,77,146,158,231,83,111,229,122,60,211,133,230,220,105,92,41,55,46,245,40,244,102,143,54,65,25,63,161,1,216,80,73,209,76,132,187,208,89,18,169,200,196,135,130,116,188,159,86,164,100,109,198,173,186,3,64,52,217,226,250,124,123,5,202,38,147,118,126,255,82,85,212,207,206,59,227,47,16,58,17,182,189,28,42,223,183,170,213,119,248,152,2,44,154,163,70,221,153,101,155,167,43,172,9,129,22,39,253,19,98,108,110,79,113,224,232,178,185,112,104,218,246,97,228,251,34,242,193,238,210,144,12,191,179,162,241,81,51,145,235,249,14,239,107,49,192,214,31,181,199,106,157,184,84,204,176,115,121,50,45,127,4,150,254,138,236,205,93,222,114,67,29,24,72,243,141,128,195,78,66,215,61,156,180];
+const p=i=>P[i&255],fade=t=>t*t*t*(t*(t*6-15)+10),mix=(a,b,t)=>a+(b-a)*t,clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const grad=(h,x,y)=>{h&=15;const u=h<8?x:y,v=h<4?y:(h==12||h==14?x:0);return(h&1?-u:u)+(h&2?-v:v)};
+function perlin(x,y){x=Math.abs(x);y=Math.abs(y);const X=Math.floor(x),Y=Math.floor(y);x-=X;y-=Y;const u=fade(x),v=fade(y),A=p(X)+Y,B=p(X+1)+Y;
+  const n=mix(mix(grad(p(p(A)),x,y),grad(p(p(B)),x-1,y),u),mix(grad(p(p(A+1)),x,y-1),grad(p(p(B+1)),x-1,y-1),u),v);return clamp((n+.69)/1.483)}
+const S={radius:[.81,.3,1.2,.01,'Size'],peak:[1.5,.6,4,.1,'Peak sharpness'],scale:[50,15,120,1,'Feature size'],water:[.25,.05,.5,.01,'Sea level'],height:[.97,.3,1.6,.01,'Height']};
+$('sl').innerHTML=Object.entries(S).map(([k,[v,a,b,s,t]])=>`<label for="${k}">${t} <b id="${k}v"></b><input id="${k}" type="range" min="${a}" max="${b}" step="${s}" value="${v}"></label>`).join('');
+const val=k=>+$(k).value;
+const circle=(x,y,R)=>clamp(1-Math.hypot(x,y)/R);
+function mask(t,x,y,R){
+  if(t==1)return clamp((circle(x+.25,y,R)-circle(x+.25-.48,y,R))*1.7);
+  if(t==2){const r=clamp(circle(x,y,R*1.2)-circle(x,y,.55));return clamp(r*2.2)}
+  if(t==3){let m=0;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;m=Math.max(m,circle(x-Math.cos(a)*.52,y-Math.sin(a)*.52,R*.5))}return m}
+  if(t==4){const f=5,w=.2;return circle(x+(perlin(x*f+9,y*f+9)*2-1)*w,y+(perlin(y*f+40,x*f+40)*2-1)*w,R)}
+  if(t==5)return clamp(1-Math.hypot(x,y)/Math.max(.1,R+.92*(perlin(x*2.74+ox%97,y*2.74+oy%89)-.5)));
+  return circle(x,y,R)}
+let ox=3120,oy=871;
+const N=220,SIZE=512,MAXH=150;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,1,4000);cam.position.set(265,190,345);
+const ren=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
+scene.background=new THREE.Color('#9fd8dc');scene.fog=new THREE.Fog('#9fd8dc',700,1700);
+const sun=new THREE.DirectionalLight('#fff1d6',3);sun.position.set(-300,320,160);scene.add(sun,new THREE.HemisphereLight('#d9f4ff','#5c6b4a',1.5));
+const geo=new THREE.PlaneGeometry(SIZE,SIZE,N-1,N-1).rotateX(-Math.PI/2);geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(N*N*3),3));
+scene.add(new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true})));
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(6000,6000).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:'#17849a',transparent:true,opacity:.9,shininess:90,specular:'#5fa9b5'}));scene.add(sea);
+const ctl=new OrbitControls(cam,$('c'));ctl.enableDamping=true;ctl.autoRotate=!matchMedia('(prefers-reduced-motion:reduce)').matches;ctl.autoRotateSpeed=.5;ctl.maxPolarAngle=1.45;ctl.minDistance=180;ctl.maxDistance=1000;ctl.enablePan=false;ctl.enableZoom=false;ctl.target.set(0,20,0);$('c').style.touchAction='pan-y';
+const C=['#d9c58c','#6fa04c','#3f7a45','#7c7568','#f4f7f7'].map(c=>new THREE.Color(c)),tmp=new THREE.Color(),DEEP=new THREE.Color('#0f6f84');
+function build(){const t=+$('shape').value,R=val('radius'),pk=val('peak'),sc=val('scale'),w=val('water'),hm=val('height'),pos=geo.attributes.position,col=geo.attributes.color;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){let n=0,a=1,f=1;const X=i/(N-1)*256,Y=j/(N-1)*256;for(let o=0;o<4;o++){n+=(perlin((X+ox)/sc*f,(Y+oy)/sc*f)*2-1)*a;a*=.5;f*=2}
+    n=Math.pow(clamp((n+1)/2),pk);pos.setY(j*N+i,clamp(n*mask(t,i/(N-1)*2-1,j/(N-1)*2-1,R)*hm*1.5)*MAXH)}
+  geo.computeVertexNormals();const nor=geo.attributes.normal;sea.position.y=w*MAXH;
+  for(let k=0;k<N*N;k++){const h=(pos.getY(k)/MAXH-w)/(1-w),s=nor.getY(k);
+    if(h<0)tmp.copy(C[0]).lerp(DEEP,clamp(-h*5));else if(h<.03)tmp.copy(C[0]);else if(h<.3)tmp.copy(C[1]).lerp(C[2],(h-.03)/.27);else if(h<.6)tmp.copy(C[2]).lerp(C[3],(h-.3)/.3);else tmp.copy(C[3]).lerp(C[4],clamp((h-.6)/.12));
+    if(s<.72&&h>.03)tmp.lerp(C[3],clamp((.72-s)*5));col.setXYZ(k,tmp.r,tmp.g,tmp.b)}
+  pos.needsUpdate=col.needsUpdate=true;for(const k in S)$(k+'v').textContent=val(k)}
+let due=false;const queue=()=>{if(!due){due=true;requestAnimationFrame(()=>{due=false;build()})}};
+for(const k in S)$(k).oninput=queue;$('shape').onchange=queue;$('new').onclick=()=>{ox=Math.random()*9000;oy=Math.random()*9000;build()};
+const ro=new ResizeObserver(()=>{const w=$('view').clientWidth,h=$('view').clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h*1.1?55:38;cam.updateProjectionMatrix()});ro.observe($('view'));
+build();ren.setAnimationLoop(()=>{ctl.update();ren.render(scene,cam)});
+</script>
+</body>
+</html>
